@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Integration (fall25)",
+    "host": "int-fall25.comviva.com",
+    "realm": "int-fall25",
+    "clientId": "catalog-spa"
+  },
+  {
+    "name": "Staging",
+    "host": "stg.comviva.com",
+    "realm": "stg",
+    "clientId": "catalog-spa"
+  },
+  {
+    "name": "Production",
+    "host": "prod.comviva.com",
+    "realm": "prod",
+    "clientId": "catalog-spa"
+  },
+  {
+    "name": "demo5",
+    "host": "bm-demo5.comviva.com",
+    "realm": "bm-demo5",
+    "clientId": "catalog-spa"
+  }
+]

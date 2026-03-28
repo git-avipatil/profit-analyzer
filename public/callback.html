@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<title>Signing in…</title>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1923; color: #e8f0fe;
+    display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+  .box { text-align: center; }
+  .spin { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: #00c2ff; border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .msg { font-size: 14px; color: #7a91a8; }
+  .ok  { color: #00e676; font-size: 14px; }
+  .err { color: #ff5252; font-size: 13px; max-width: 320px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+  <div class="spin"></div>
+  <div class="msg">Completing sign-in…</div>
+</div>
+<script>
+(function() {
+  // Parse access_token from URL hash (implicit flow)
+  const hash   = window.location.hash.slice(1);
+  const params = new URLSearchParams(hash);
+  const token  = params.get('access_token');
+  const error  = params.get('error');
+  const box    = document.getElementById('box');
+
+  if (token) {
+    // Send token to parent window
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: 'KC_TOKEN', token }, '*');
+      box.innerHTML = '<div class="ok">✓ Signed in! This window will close…</div>';
+      setTimeout(() => window.close(), 1200);
+    } else {
+      // No opener — user opened callback directly; store in sessionStorage
+      sessionStorage.setItem('cpq_kc_token', token);
+      box.innerHTML = '<div class="ok">✓ Token captured. Return to the app tab.</div>';
+    }
+  } else if (error) {
+    box.innerHTML = `<div class="err">Keycloak error: <b>${error}</b><br>${params.get('error_description')||''}<br><br>Close this window and try Bearer Token instead.</div>`;
+  } else {
+    // No token, no error — might be loaded directly, ignore silently
+    box.innerHTML = '<div class="msg" style="font-size:13px;color:#7a91a8">Nothing to do here.<br>Open the main app instead.</div>';
+  }
+})();
+</script>
+</body>
+</html>

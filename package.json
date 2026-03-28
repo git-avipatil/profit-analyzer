@@ -1,0 +1,28 @@
+{
+  "name": "cpq-profitability",
+  "version": "1.0.0",
+  "description": "CPQ Deal Profitability Analyzer for Comviva quote-management-service v4",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js",
+    "dev": "nodemon start.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  },
+  "keywords": [
+    "cpq",
+    "comviva",
+    "profitability",
+    "quote-management"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true
+}

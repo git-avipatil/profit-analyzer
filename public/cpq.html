@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CPQ Profitability Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --bg:#0f1923;--panel:#162030;--card:#1e2d40;--card2:#243447;
+  --b1:rgba(255,255,255,.08);--b2:rgba(255,255,255,.14);
+  --accent:#00c2ff;--a2:#0076a8;
+  --green:#00e676;--gbg:rgba(0,230,118,.1);
+  --amber:#ffab40;--abg:rgba(255,171,64,.1);
+  --red:#ff5252;--rbg:rgba(255,82,82,.1);
+  --text:#e8f0fe;--muted:#7a91a8;
+  --font:'Segoe UI',system-ui,sans-serif;
+  --r:8px;--rl:12px;
+}
+body.light{
+  --bg:#f4f4f4;--panel:#fff;--card:#fff;--card2:#efefef;
+  --b1:rgba(0,0,0,.09);--b2:rgba(0,0,0,.16);
+  --accent:#0055aa;--a2:#0055aa;
+  --green:#1a7a3a;--gbg:rgba(26,122,58,.1);
+  --amber:#8a5200;--abg:rgba(138,82,0,.1);
+  --red:#c0000a;--rbg:rgba(192,0,10,.08);
+  --text:#111;--muted:#555;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;}
+/* loading */
+#ld{position:fixed;inset:0;background:rgba(15,25,35,.88);display:none;
+  align-items:center;justify-content:center;z-index:999;flex-direction:column;gap:14px;}
+.spin{width:38px;height:38px;border:3px solid var(--b2);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .75s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+/* auth */
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 30% 20%,#0d2a4a 0%,#0f1923 60%);}
+.abox{width:460px;background:var(--panel);border:1px solid var(--b2);border-radius:16px;overflow:hidden;}
+body.light .abox{box-shadow:0 4px 24px rgba(0,0,0,.12);}
+.ahdr{background:linear-gradient(135deg,#0d2a4a,#0a1929);padding:22px 28px 16px;border-bottom:1px solid var(--b1);}
+body.light .ahdr{background:linear-gradient(135deg,#e8e8e8,#f5f5f5);}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-ic{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;
+  align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#000;}
+.logo-t{font-size:15px;font-weight:700;color:var(--text);}
+.logo-s{font-size:11px;color:var(--muted);margin-top:2px;}
+.abody{padding:22px 28px;}
+/* env selector */
+.env-row{display:flex;align-items:center;gap:8px;margin-bottom:16px;}
+.env-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;}
+select.env-sel{flex:1;padding:9px 12px;background:var(--card);border:1px solid var(--b2);
+  border-radius:var(--r);color:var(--text);font-size:13px;font-family:var(--font);outline:none;cursor:pointer;}
+select.env-sel:focus{border-color:var(--accent);}
+/* tabs */
+.atabs{display:flex;margin-bottom:18px;border:1px solid var(--b2);border-radius:var(--r);overflow:hidden;}
+.atab{flex:1;padding:9px;font-size:13px;font-weight:500;text-align:center;cursor:pointer;
+  color:var(--muted);background:transparent;border:none;transition:all .2s;font-family:var(--font);}
+.atab.on{background:var(--accent);color:#000;}
+/* form */
+.fg{margin-bottom:13px;}
+.fl{font-size:11px;color:var(--muted);margin-bottom:5px;display:block;letter-spacing:.05em;text-transform:uppercase;}
+.fi{width:100%;padding:10px 13px;background:var(--card);border:1px solid var(--b2);
+  border-radius:var(--r);color:var(--text);font-size:13px;font-family:var(--font);outline:none;transition:border .2s;}
+.fi:focus{border-color:var(--accent);}
+.fi::placeholder{color:var(--muted);}
+textarea.fi{resize:vertical;min-height:80px;font-family:monospace;font-size:12px;}
+.btn-p{width:100%;padding:11px;background:var(--accent);color:#000;font-size:14px;font-weight:700;
+  border:none;border-radius:var(--r);cursor:pointer;transition:opacity .2s;font-family:var(--font);}
+.btn-p:hover{opacity:.88;}.btn-p:disabled{opacity:.4;cursor:not-allowed;}
+.ibox{background:rgba(0,194,255,.08);border:1px solid rgba(0,194,255,.2);border-radius:var(--r);
+  padding:11px 13px;font-size:12px;color:var(--muted);line-height:1.65;margin-bottom:14px;}
+.ibox b{color:var(--accent);}
+.wbox{background:var(--abg);border:1px solid rgba(255,171,64,.3);border-radius:var(--r);
+  padding:10px 13px;font-size:12px;color:var(--amber);line-height:1.6;margin-bottom:12px;display:none;}
+.ebox{border-radius:var(--r);padding:9px 13px;font-size:12px;line-height:1.6;margin-bottom:10px;display:none;}
+.ered{background:var(--rbg);border:1px solid rgba(255,82,82,.3);color:var(--red);}
+.eblue{background:rgba(0,194,255,.08);border:1px solid rgba(0,194,255,.2);color:var(--accent);}
+.dbg-wrap{display:none;}
+.dbg{background:var(--bg);border:1px solid var(--b2);border-radius:var(--r);padding:10px;
+  font-family:monospace;font-size:11px;color:var(--muted);line-height:1.7;
+  max-height:180px;overflow-y:auto;margin-top:8px;white-space:pre-wrap;word-break:break-all;display:none;}
+.dbg .dok{color:var(--green);}.dbg .derr{color:var(--red);}.dbg .dwarn{color:var(--amber);}.dbg .dinfo{color:var(--accent);}
+/* topbar */
+#app{display:none;}
+.topbar{background:var(--panel);border-bottom:1px solid var(--b1);padding:0 20px;height:52px;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.tbl{display:flex;align-items:center;gap:10px;}
+.tbr{display:flex;align-items:center;gap:7px;}
+.tb-ic{width:26px;height:26px;background:var(--accent);border-radius:6px;display:flex;
+  align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#000;}
+.tb-t{font-size:14px;font-weight:600;}
+.tb-div{width:1px;height:17px;background:var(--b2);}
+.tb-env{background:rgba(0,194,255,.1);border:1px solid rgba(0,194,255,.25);border-radius:6px;
+  padding:3px 9px;font-size:11px;color:var(--accent);font-weight:500;}
+.tb-badge{background:var(--card2);border:1px solid var(--b2);border-radius:6px;padding:3px 9px;font-size:12px;color:var(--muted);}
+.qid-wrap{display:flex;align-items:center;gap:5px;background:var(--card2);
+  border:1px solid var(--b2);border-radius:6px;padding:2px 5px 2px 9px;}
+.qid-lbl{font-size:12px;color:var(--muted);white-space:nowrap;}
+.qid-inp{background:transparent;border:none;outline:none;font-size:12px;font-weight:600;
+  color:var(--accent);font-family:var(--font);width:160px;padding:0;}
+.qid-go{padding:3px 9px;font-size:11px;font-weight:600;border-radius:4px;
+  border:1px solid var(--a2);background:rgba(0,194,255,.12);color:var(--accent);cursor:pointer;font-family:var(--font);}
+.qid-go:hover{background:rgba(0,194,255,.2);}
+.exp-wrap{position:relative;display:inline-block;}
+.exp-menu{position:absolute;top:calc(100% + 6px);right:0;background:var(--panel);
+  border:1px solid var(--b2);border-radius:var(--r);min-width:160px;z-index:200;
+  box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;}
+.exp-menu.open{display:block;}
+.exp-item{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;
+  color:var(--text);cursor:pointer;transition:background .15s;white-space:nowrap;}
+.exp-item:hover{background:var(--card2);}
+.exp-item .exp-icon{font-size:14px;width:18px;text-align:center;}
+.exp-div{height:1px;background:var(--b1);margin:2px 0;}
+.tbtn{padding:5px 12px;font-size:12px;border-radius:6px;border:1px solid var(--b2);
+  background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);transition:all .2s;}
+.tbtn:hover{border-color:var(--accent);color:var(--accent);}
+.tbtn-ref{border-color:var(--a2);background:rgba(0,194,255,.08);color:var(--accent);}
+.tbtn-ref:hover{background:rgba(0,194,255,.16);}
+.upill{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--b2);
+  border-radius:20px;padding:3px 11px 3px 5px;}
+.uav{width:22px;height:22px;background:var(--a2);border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;}
+.unm{font-size:12px;color:var(--muted);}
+/* main */
+.main{padding:20px;max-width:1380px;margin:0 auto;}
+.apitabs{display:flex;gap:2px;margin-bottom:20px;background:var(--panel);
+  border:1px solid var(--b1);border-radius:10px;padding:4px;width:fit-content;}
+.aptab{padding:7px 18px;font-size:13px;font-weight:500;cursor:pointer;color:var(--muted);
+  border-radius:7px;border:none;background:transparent;transition:all .2s;font-family:var(--font);}
+.aptab.on{background:var(--accent);color:#000;}
+/* est bar */
+.est-bar{display:flex;align-items:center;gap:10px;background:var(--abg);
+  border:1px solid rgba(255,171,64,.28);border-radius:var(--r);padding:9px 14px;margin-bottom:16px;}
+.est-bar label{font-size:12px;color:var(--amber);cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:500;}
+.est-note{font-size:11px;color:var(--muted);margin-left:auto;}
+/* kpi */
+.kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.kcard{background:var(--card);border:1px solid var(--b1);border-radius:var(--rl);padding:16px 18px;}
+.klbl{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:7px;}
+.kval{font-size:21px;font-weight:700;line-height:1;margin-bottom:4px;}
+.ksub{font-size:11px;color:var(--muted);line-height:1.4;}
+.bge{display:inline-flex;align-items:center;gap:4px;background:var(--abg);
+  border:1px solid rgba(255,171,64,.35);border-radius:6px;padding:3px 8px;
+  font-size:11px;color:var(--amber);font-weight:500;white-space:nowrap;margin-top:5px;}
+.bgw{display:inline-flex;align-items:center;gap:4px;background:var(--rbg);
+  border:1px solid rgba(255,82,82,.3);border-radius:6px;padding:3px 8px;
+  font-size:11px;color:var(--red);font-weight:500;white-space:nowrap;margin-top:5px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+/* collapsible panel */
+.panel{background:var(--card);border:1px solid var(--b1);border-radius:var(--rl);margin-bottom:14px;overflow:hidden;}
+.phdr{display:flex;align-items:center;justify-content:space-between;
+  padding:13px 16px;cursor:pointer;user-select:none;}
+.phdr:hover{background:rgba(255,255,255,.02);}
+body.light .phdr:hover{background:rgba(0,0,0,.02);}
+.ptitle{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;}
+.pactions{display:flex;align-items:center;gap:8px;}
+.pchev{font-size:11px;color:var(--muted);transition:transform .2s;display:inline-block;}
+.pchev.open{transform:rotate(180deg);}
+.pbody{padding:0 16px 16px;}
+.pbody.hidden{display:none;}
+/* table */
+.tbl2{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl2 th{padding:7px 10px;text-align:left;font-size:10px;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--muted);border-bottom:1px solid var(--b1);font-weight:600;}
+.tbl2 td{padding:9px 10px;border-bottom:1px solid var(--b1);color:var(--text);}
+.tbl2 tr:last-child td{border-bottom:none;}
+.tbl2 .num{text-align:right;font-variant-numeric:tabular-nums;}
+.tbl2 .tot td{font-weight:700;color:var(--accent);border-top:1px solid var(--b2);}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;}
+.bg{background:var(--gbg);color:var(--green);}
+.ba{background:var(--abg);color:var(--amber);}
+.br{background:var(--rbg);color:var(--red);}
+/* waterfall */
+.wfrow{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.wflbl{font-size:12px;color:var(--muted);width:150px;flex-shrink:0;}
+.wflbl.b{font-weight:600;color:var(--text);}
+.wfbg{flex:1;height:22px;background:var(--card2);border-radius:3px;overflow:hidden;}
+.wfbar{height:100%;border-radius:3px;transition:width .5s ease;}
+.wfval{font-size:12px;font-weight:600;width:90px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.wfsep{border-top:1px solid var(--b2);margin:4px 0;}
+/* sliders */
+.slg{margin-bottom:15px;}
+.slt{display:flex;justify-content:space-between;margin-bottom:6px;}
+.slnm{font-size:13px;color:var(--text);}
+.slout{font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;min-width:56px;text-align:right;}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;}
+/* sensitivity */
+.stbl{border-collapse:collapse;font-size:11px;width:100%;}
+.stbl th,.stbl td{padding:5px 9px;text-align:center;border:1px solid var(--b1);}
+.stbl th{background:var(--card2);color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;}
+.sact{outline:2px solid var(--accent)!important;outline-offset:-2px;}
+/* scenario */
+.scgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.sccard{background:var(--card);border:1px solid var(--b1);border-radius:10px;padding:13px 15px;cursor:pointer;transition:all .2s;}
+.sccard:hover{border-color:var(--b2);}
+.sccard.on{border-color:var(--accent);background:rgba(0,194,255,.06);}
+.scnm{font-size:13px;font-weight:600;margin-bottom:2px;}
+.scds{font-size:11px;color:var(--muted);margin-bottom:7px;}
+.scmg{font-size:20px;font-weight:700;}
+/* raw */
+.raw-box{background:var(--bg);border:1px solid var(--b1);border-radius:var(--r);
+  padding:10px;font-family:monospace;font-size:11px;color:var(--muted);
+  max-height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;}
+.raw-btn{padding:2px 9px;font-size:11px;border-radius:4px;border:1px solid var(--b2);
+  background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);}
+.raw-btn:hover{border-color:var(--accent);color:var(--accent);}
+/* margin bar */
+.mbwrap{height:7px;background:var(--card2);border-radius:4px;position:relative;margin:8px 0 4px;}
+.mbfill{height:100%;border-radius:4px;transition:width .5s;}
+.mbtick{position:absolute;top:-3px;width:2px;height:13px;background:var(--muted);border-radius:1px;}
+#api-err{background:var(--rbg);border:1px solid rgba(255,82,82,.3);border-radius:var(--r);
+  padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:14px;display:none;}
+@media(max-width:900px){
+  .kgrid{grid-template-columns:1fr 1fr;}
+  .two-col{grid-template-columns:1fr;}
+  .scgrid{grid-template-columns:1fr 1fr;}
+  .abox{width:95vw;}
+}
+</style>
+</head>
+<body>
+
+<div id="ld"><div class="spin"></div><div style="font-size:13px;color:var(--muted)" id="ld-txt">Loading…</div></div>
+
+<!-- AUTH -->
+<div id="auth">
+<div class="abox">
+  <div class="ahdr"><div class="logo">
+    <div class="logo-ic">C</div>
+    <div><div class="logo-t">CPQ Profitability Analyzer</div>
+         <div class="logo-s">Comviva · quote-management-service v4</div></div>
+  </div></div>
+  <div class="abody">
+    <div id="fw" class="wbox">⚠ Open via <code>npm start</code> → <code>http://localhost:8765</code> for full functionality.</div>
+    <div class="env-row">
+      <span class="env-lbl">Environment</span>
+      <select class="env-sel" id="env-sel" onchange="onEnvChange()"><option value="">Loading…</option></select>
+    </div>
+    <div class="atabs">
+      <button class="atab on" id="at-sso" onclick="swTab('sso')">Keycloak Login</button>
+      <button class="atab"    id="at-tok" onclick="swTab('tok')">Bearer Token</button>
+    </div>
+    <div class="ebox" id="a-err"></div>
+    <!-- SSO -->
+    <div id="t-sso">
+      <div class="ibox"><b>Credentials sent via local proxy</b> — no redirect URI needed. Requires <code>npm start</code>.</div>
+      <div class="fg"><label class="fl">Username</label>
+        <input class="fi" id="s-user" type="text" placeholder="Keycloak username" autocomplete="username"
+          onkeydown="if(event.key==='Enter')document.getElementById('s-pass').focus()"/>
+      </div>
+      <div class="fg"><label class="fl">Password</label>
+        <input class="fi" id="s-pass" type="password" placeholder="Password" autocomplete="current-password"
+          onkeydown="if(event.key==='Enter')doSSO()"/>
+      </div>
+      <div class="fg"><label class="fl">Quote ID</label>
+        <input class="fi" id="s-qid" placeholder="e.g. QU260326_52ac76f2"/>
+      </div>
+      <button class="btn-p" id="btn-sso" onclick="doSSO()">Sign in with Keycloak</button>
+    </div>
+    <!-- TOKEN -->
+    <div id="t-tok" style="display:none">
+      <div class="ibox"><b>Bearer Token</b> — paste from Postman or DevTools → Network → copy <code>Authorization</code> header (without "Bearer " prefix).</div>
+      <div class="fg"><label class="fl">Bearer Token</label>
+        <textarea class="fi" id="t-tok-val" placeholder="eyJhbGciOiJSUzI1NiIs…"></textarea>
+      </div>
+      <div class="fg"><label class="fl">Quote ID</label>
+        <input class="fi" id="t-qid" placeholder="e.g. QU260326_52ac76f2"/>
+      </div>
+      <div class="dbg-wrap" id="dbg-wrap">
+        <label style="font-size:11px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:8px">
+          <input type="checkbox" id="dbg-chk" onchange="toggleDbg()"/> Show debug log
+        </label>
+        <div class="dbg" id="dbg-panel"></div>
+      </div>
+      <button class="btn-p" id="btn-tok" onclick="doToken()">Load Quote →</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="tbl">
+      <div style="display:flex;align-items:center;gap:7px"><div class="tb-ic">C</div><div class="tb-t">CPQ Profitability</div></div>
+      <div class="tb-div"></div>
+      <div class="qid-wrap">
+        <span class="qid-lbl">Quote:</span>
+        <input class="qid-inp" id="tb-qid" placeholder="Quote ID" onkeydown="if(event.key==='Enter')switchQuote()"/>
+        <button class="qid-go" onclick="switchQuote()">Load ↵</button>
+      </div>
+      <div class="tb-badge" id="tb-state" style="display:none"></div>
+      <div class="tb-env"   id="tb-env"   style="display:none"></div>
+    </div>
+    <div class="tbr">
+      <button class="tbtn" onclick="switchEnv()">⇄ Env</button>
+      <button class="tbtn" id="theme-btn" onclick="toggleTheme()">☀ Light</button>
+      <div class="exp-wrap" id="exp-wrap">
+        <button class="tbtn tbtn-ref" onclick="toggleExportMenu(event)">↓ Export</button>
+        <div class="exp-menu" id="exp-menu">
+          <div class="exp-item" onclick="exportExcel()"><span class="exp-icon">📊</span>Download Excel</div>
+          <div class="exp-item" onclick="exportPDF()"><span class="exp-icon">📄</span>Download PDF</div>
+        </div>
+      </div>
+      <button class="tbtn tbtn-ref" onclick="refreshData()">↻ Refresh</button>
+      <div class="upill"><div class="uav" id="tb-av">?</div><div class="unm" id="tb-nm">—</div></div>
+      <button class="tbtn" onclick="doLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="api-err"></div>
+    <div class="apitabs">
+      <button class="aptab on" onclick="showTab('ov')">Overview</button>
+      <button class="aptab"    onclick="showTab('wi')">What-If</button>
+      <button class="aptab"    onclick="showTab('sc')">Scenarios</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div id="tab-ov">
+      <div class="est-bar" id="est-bar" style="display:none">
+        <label><input type="checkbox" id="est-chk" onchange="toggleEst()"/>
+          Estimate missing cost = Revenue &nbsp;<span style="font-weight:400;font-size:11px">(0% margin — signals catalog config needed)</span></label>
+        <span class="est-note" id="est-note"></span>
+      </div>
+      <div class="kgrid" id="kgrid"></div>
+      <div class="two-col">
+        <div class="panel">
+          <div class="phdr" onclick="togglePanel('li-body','li-chev')">
+            <span class="ptitle">Quote Line Items</span>
+            <div class="pactions" onclick="event.stopPropagation()">
+              <div style="display:flex;gap:5px" id="li-raw-row"></div>
+              <span class="pchev open" id="li-chev">▼</span>
+            </div>
+          </div>
+          <div class="pbody" id="li-body"><div id="li-wrap"></div></div>
+        </div>
+        <div class="panel">
+          <div class="phdr" onclick="togglePanel('wf-body','wf-chev')">
+            <span class="ptitle">Profitability Waterfall</span>
+            <span class="pchev open" id="wf-chev">▼</span>
+          </div>
+          <div class="pbody" id="wf-body"><div id="wf-wrap"></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="phdr" onclick="togglePanel('ch-body','ch-chev')">
+          <span class="ptitle">Revenue vs Cost by Line Item</span>
+          <span class="pchev open" id="ch-chev">▼</span>
+        </div>
+        <div class="pbody" id="ch-body">
+          <div style="position:relative;height:220px"><canvas id="cost-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="phdr" onclick="togglePanel('mh-body','mh-chev')">
+          <span class="ptitle">Margin Health</span>
+          <span class="pchev open" id="mh-chev">▼</span>
+        </div>
+        <div class="pbody" id="mh-body"><div id="mh-wrap"></div></div>
+      </div>
+      <!-- Raw JSON Inspector — hidden when CFG.showRawJson=false -->
+      <div class="panel" id="raw-panel">
+        <div class="phdr" onclick="togglePanel('raw-body','raw-chev')">
+          <span class="ptitle">API Response Inspector</span>
+          <div class="pactions" onclick="event.stopPropagation()">
+            <div style="display:flex;gap:5px">
+              <button class="raw-btn" onclick="showRaw('q')">Quote JSON</button>
+              <button class="raw-btn" onclick="showRaw('p')">Profit JSON</button>
+              <button class="raw-btn" onclick="showRaw('v')">Parsed Values</button>
+            </div>
+            <span class="pchev open" id="raw-chev">▼</span>
+          </div>
+        </div>
+        <div class="pbody" id="raw-body">
+          <pre class="raw-box" id="raw-out">Click a button above to inspect the API response.</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- WHAT-IF -->
+    <div id="tab-wi" style="display:none">
+      <div class="two-col">
+        <div class="panel">
+          <div class="phdr"><span class="ptitle">Adjust Deal Levers</span></div>
+          <div class="pbody"><div id="wi-sliders"></div></div>
+        </div>
+        <div class="panel">
+          <div class="phdr"><span class="ptitle">Impact Preview</span></div>
+          <div class="pbody">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px" id="wi-kpis"></div>
+            <div style="position:relative;height:170px"><canvas id="wi-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="phdr"><span class="ptitle">Sensitivity Matrix — Margin % · Discount × Cost Variance</span></div>
+        <div class="pbody" style="overflow-x:auto"><div id="sens-wrap"></div></div>
+      </div>
+    </div>
+
+    <!-- SCENARIOS -->
+    <div id="tab-sc" style="display:none">
+      <div class="scgrid" id="scgrid"></div>
+      <div class="panel">
+        <div class="phdr"><span class="ptitle">Scenario Comparison</span></div>
+        <div class="pbody"><div style="position:relative;height:230px"><canvas id="sc-chart"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════
+// CONFIG — edit these flags only
+// ═══════════════════════════════════════
+const CFG = {
+  showRawJson  : true,   // false = hide API Response Inspector panel
+  showDebugLog : true,   // false = hide debug log in Bearer Token tab
+};
+
+// ═══════════════════════════════════════
+// ENVIRONMENT
+// ═══════════════════════════════════════
+const IS_LOCAL = ['localhost','127.0.0.1'].includes(location.hostname);
+const IS_FILE  = location.protocol === 'file:';
+
+let ENVS = [], ACTIVE_ENV = null;
+
+const apiBase    = () => '/api/quote-management-service/v4/quote';
+// Profit API: /quote-management-service/v4/quote/{id}/profit?version=1
+const profitUrl = (id) => '/api/quote-management-service/v4/quote/'+id+'/profit?version=1';
+const kcUrl      = () => ACTIVE_ENV ? '/keycloak/realms/'+ACTIVE_ENV.realm+'/protocol/openid-connect/token' : '';
+const pH         = () => ACTIVE_ENV ? {'X-Target-Host':ACTIVE_ENV.host,'X-KC-Realm':ACTIVE_ENV.realm,'X-KC-Client':ACTIVE_ENV.clientId} : {};
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let token='', quoteId='', authUser='';
+let rawQ=null, rawP=null;
+let deal={revenue:0,totalCost:0,gp:0,margin:0,onetimeRev:0,recurringRev:0,onetimeCost:0,recurringCost:0,currency:'Baht',recurMonths:12};
+let lineItems=[];
+let wi={discount:0,costMult:100,volAdj:0};
+let estMode=false, isDark=true, activeSc=0;
+let cChart,wiChart,scChart;
+
+const BASE_SC=[
+  {name:'Baseline',        desc:'Current deal, no changes',    discount:0, costMult:100,volAdj:0 },
+  {name:'Aggressive close',desc:'+8% discount to win fast',    discount:8, costMult:100,volAdj:0 },
+  {name:'Cost optimised',  desc:'Reduce COGS 10%',             discount:0, costMult:90, volAdj:0 },
+  {name:'Upsell +20%',     desc:'+20% volume, 5% extra disc',  discount:5, costMult:100,volAdj:20},
+  {name:'Worst case',      desc:'Max discount + cost overrun',  discount:15,costMult:115,volAdj:0 },
+  {name:'Best case',       desc:'Min discount, low cost',       discount:-3,costMult:90, volAdj:10},
+];
+let scenarios=[...BASE_SC];
+
+// ═══════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════
+window.addEventListener('load', async () => {
+  if (IS_FILE)          document.getElementById('fw').style.display='block';
+  if (!CFG.showRawJson) document.getElementById('raw-panel').style.display='none';
+  if (CFG.showDebugLog) document.getElementById('dbg-wrap').style.display='block';
+  await loadEnvs();
+});
+
+// ═══════════════════════════════════════
+// ENVIRONMENTS
+// ═══════════════════════════════════════
+async function loadEnvs(){
+  const sel=document.getElementById('env-sel');
+  try{
+    const r=await fetch('/environments');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    ENVS=await r.json();
+    sel.innerHTML=ENVS.map((e,i)=>`<option value="${i}">${e.name}</option>`).join('');
+    if(ENVS.length) setEnv(0);
+  }catch(e){
+    sel.innerHTML='<option value="">⚠ Run npm start to load environments</option>';
+    dbg('warn','Could not load environments: '+e.message);
+  }
+}
+function onEnvChange(){const i=parseInt(document.getElementById('env-sel').value,10);if(!isNaN(i)&&ENVS[i])setEnv(i);}
+function setEnv(i){ACTIVE_ENV=ENVS[i];dbg('info','Env: '+ACTIVE_ENV.name+' → '+ACTIVE_ENV.host);}
+function switchEnv(){
+  if(!confirm('Switch environment? You will need to sign in again.'))return;
+  doLogout();
+  const sel=document.getElementById('env-sel');
+  if(sel&&ACTIVE_ENV){const i=ENVS.findIndex(e=>e.host===ACTIVE_ENV.host);if(i>=0)sel.value=String(i);}
+}
+
+// ═══════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════
+function swTab(t){
+  document.getElementById('t-sso').style.display=t==='sso'?'':'none';
+  document.getElementById('t-tok').style.display=t==='tok'?'':'none';
+  document.getElementById('at-sso').classList.toggle('on',t==='sso');
+  document.getElementById('at-tok').classList.toggle('on',t==='tok');
+  hideAErr();
+}
+async function doSSO(){
+  const user=document.getElementById('s-user').value.trim();
+  const pass=document.getElementById('s-pass').value;
+  quoteId=document.getElementById('s-qid').value.trim();
+  if(!user||!pass){showAErr('Enter username and password.');return;}
+  if(!quoteId){showAErr('Enter a Quote ID.');return;}
+  if(!IS_LOCAL){showAErr('SSO requires the proxy server. Run npm start and open http://localhost:8765');return;}
+  if(!ACTIVE_ENV){showAErr('Select an environment.');return;}
+  const btn=document.getElementById('btn-sso');
+  btn.disabled=true;btn.textContent='Signing in…';hideAErr();
+  try{
+    const body=new URLSearchParams({grant_type:'password',client_id:ACTIVE_ENV.clientId,username:user,password:pass,scope:'openid profile email'});
+    const r=await fetch(kcUrl(),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',...pH()},body:body.toString()});
+    const d=await r.json();
+    if(!r.ok||!d.access_token) throw new Error(d.error_description||d.error||'HTTP '+r.status);
+    token=d.access_token;authUser=user;
+    await fetchAll();
+  }catch(e){showAErr('Login failed: '+e.message);}
+  btn.disabled=false;btn.textContent='Sign in with Keycloak';
+}
+async function doToken(){
+  const t=document.getElementById('t-tok-val').value.trim().replace(/^bearer\s+/i,'');
+  quoteId=document.getElementById('t-qid').value.trim();
+  if(!t){showAErr('Paste a bearer token.');return;}
+  if(!quoteId){showAErr('Enter a Quote ID.');return;}
+  if(!ACTIVE_ENV){showAErr('Select an environment.');return;}
+  token=t;authUser='API User';
+  const btn=document.getElementById('btn-tok');
+  btn.disabled=true;btn.textContent='Loading…';
+  dbg('info','Token: '+t.length+' chars  |  Quote: '+quoteId);
+  dbg('info','Env: '+ACTIVE_ENV.name+' → '+ACTIVE_ENV.host);
+  try{await fetchAll();}catch(e){showAErr(e.message);}
+  btn.disabled=false;btn.textContent='Load Quote →';
+}
+function doLogout(){
+  token='';rawQ=null;rawP=null;quoteId='';authUser='';estMode=false;scenarios=[...BASE_SC];
+  document.getElementById('app').style.display='none';
+  document.getElementById('auth').style.display='flex';
+  document.getElementById('tb-env').style.display='none';
+  document.getElementById('tb-state').style.display='none';
+  [cChart,wiChart,scChart].forEach(c=>{if(c)c.destroy();});
+  cChart=wiChart=scChart=null;
+}
+function showAErr(m){const el=document.getElementById('a-err');el.className='ebox ered';el.textContent=m;el.style.display='block';}
+function hideAErr(){document.getElementById('a-err').style.display='none';}
+
+// ═══════════════════════════════════════
+// API
+// ═══════════════════════════════════════
+async function apiFetch(url){
+  if(!ACTIVE_ENV) throw new Error('No environment selected.');
+  const ctrl=new AbortController();
+  const tid=setTimeout(()=>ctrl.abort(),25000);
+  try{
+    dbg('info','GET …/'+url.split('/').slice(-3).join('/'));
+    const r=await fetch(url,{signal:ctrl.signal,headers:{Authorization:'Bearer '+token,Accept:'application/json',...pH()}});
+    clearTimeout(tid);
+    const txt=await r.text();
+    dbg(r.ok?'ok':'err','HTTP '+r.status+' '+r.statusText);
+    if(!r.ok) throw new Error('HTTP '+r.status+' '+r.statusText+(txt?'\n'+txt.slice(0,300):''));
+    try{return JSON.parse(txt);}
+    catch(e){throw new Error('Non-JSON (HTTP '+r.status+'):\n'+txt.slice(0,300));}
+  }catch(e){
+    clearTimeout(tid);
+    if(e.name==='AbortError') throw new Error('Timed out (25s). Check VPN/network.');
+    if(e.name==='TypeError'&&e.message.includes('fetch'))
+      throw new Error('Network error — check VPN.\n('+e.message+')');
+    throw e;
+  }
+}
+
+async function fetchAll(){
+  showLoad('Fetching quote…');
+  try{
+    // PRIMARY: Quote API — has revenue + cost in quoteTotalPrice
+    const q=await apiFetch(apiBase()+'/'+quoteId+'?version=1&augmentation=AGREEMENT_DETAILS');
+    rawQ=q;
+
+    // SECONDARY: Profit API — /quote/{id}/profit?version=1
+    let p=null;
+    showLoad('Fetching profit data…');
+    try{
+      p=await apiFetch(profitUrl(quoteId));
+      rawP=p;dbg('ok','Profit data received');
+    }catch(pe){
+      dbg('warn','Profit API unavailable ('+pe.message.split('\n')[0]+') — using quote data only');
+      rawP=null;
+    }
+
+    parseData(q,p);
+    document.getElementById('auth').style.display='none';
+    document.getElementById('app').style.display='block';
+    hideLoad();
+  }catch(e){hideLoad();throw e;}
+}
+
+async function refreshData(){
+  if(!token||!quoteId)return;
+  showLoad('Refreshing…');
+  try{
+    const q=await apiFetch(apiBase()+'/'+quoteId+'?version=1&augmentation=AGREEMENT_DETAILS');
+    rawQ=q;
+    let p=null;
+    try{
+      p=await apiFetch(profitUrl(quoteId));rawP=p;dbg('ok','Profit refreshed');
+    }catch(pe){dbg('warn','Profit refresh failed: '+pe.message.split('\n')[0]);}
+    parseData(q,p);setApiErr('');
+  }catch(e){setApiErr('Refresh failed: '+e.message);}
+  hideLoad();
+}
+
+async function switchQuote(){
+  const nid=document.getElementById('tb-qid').value.trim();
+  if(!nid||!token)return;
+  quoteId=nid;estMode=false;scenarios=[...BASE_SC];wi={discount:0,costMult:100,volAdj:0};
+  setApiErr('');
+  try{await fetchAll();showTab('ov');}
+  catch(e){setApiErr('Failed to load "'+quoteId+'": '+e.message);}
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PARSER
+//
+// CONFIRMED FIELD MAPPING from real JSON:
+//   Revenue = price.dutyFreeAmount.value   (tax-excluded sell price)
+//   Cost    = price.cost.value             (catalog buy price)
+//   Onetime  = priceType "Onetime"
+//   Recurring= priceType "Recurring" × contract months
+//
+// SOURCE PRIORITY:
+//   1. quoteTotalPrice[]         — rolled-up quote totals (authoritative)
+//   2. quoteItem[].quoteItem[].itemTotalPrice[]  — per item (server already ×qty)
+//   3. profit report quoteTotalPrice  — cross-check / augment cost if missing
+// ═══════════════════════════════════════════════════════════════════
+function pv(obj){
+  // Extract numeric value from {value:X,unit:"Baht"} or plain number
+  if(obj==null)return 0;
+  if(typeof obj==='number')return obj;
+  if(typeof obj==='object'&&obj.value!==undefined)return Number(obj.value)||0;
+  return 0;
+}
+
+function contractMonths(q){
+  try{
+    for(const grp of(q.quoteItem||[])){
+      for(const it of(grp.quoteItem||[])){
+        for(const term of(it.itemTerm||[])){
+          const dur=term.duration||{};
+          const amt=Number(dur.amount||0);
+          const u=(dur.units||'').toLowerCase();
+          if(u.includes('month')&&amt>0){dbg('info','Contract: '+amt+' months');return amt;}
+          if(u.includes('year') &&amt>0){dbg('info','Contract: '+(amt*12)+' months');return amt*12;}
+        }
+      }
+    }
+  }catch(e){}
+  dbg('warn','No itemTerm — defaulting to 12 months');
+  return 12;
+}
+
+function parsePrices(prices, rm){
+  // rm = recurMonths multiplier
+  // Returns {onetimeRev, recurRev, onetimeCost, recurCost}
+  let oR=0,rR=0,oC=0,rC=0;
+  for(const entry of(prices||[])){
+    const type=(entry.priceType||entry.id||'').toLowerCase();
+    const pr=entry.price||{};
+    // Revenue = dutyFreeAmount (duty-free sell price, confirmed from JSON)
+    const rev =pv(pr.dutyFreeAmount)||pv(pr.dutyFreeAlteredAmount);
+    // Cost = price.cost (buy price from pricing catalog, confirmed from JSON)
+    const cost=pv(pr.cost);
+    if(type.includes('onetime')){
+      oR+=rev; oC+=cost;
+    }else if(type.includes('recurring')||type.includes('recur')){
+      rR+=rev*rm; rC+=cost*rm;
+    }
+  }
+  return{onetimeRev:oR,recurRev:rR,onetimeCost:oC,recurCost:rC};
+}
+
+function parseData(q,p){
+  dbg('info','══ Parsing: '+(q.id||quoteId)+' ══');
+
+  const rm  =contractMonths(q);
+  const cur =((q.additionalAttributes||[]).find(a=>a.name==='currency')||{}).value||'Baht';
+  dbg('info','Currency: '+cur+'  |  Contract months: '+rm);
+
+  // ── 1. QUOTE TOTAL (authoritative) ──────────────────────────────────────
+  const qtp=q.quoteTotalPrice||q.placeTotalPrice||[];
+  const tot=parsePrices(qtp,rm);
+  dbg('info','quoteTotalPrice → onetimeRev='+tot.onetimeRev+' recurRev='+tot.recurRev
+      +' onetimeCost='+tot.onetimeCost+' recurCost='+tot.recurCost);
+
+  let onetimeRev=tot.onetimeRev, recurRev=tot.recurRev;
+  let onetimeCost=tot.onetimeCost, recurCost=tot.recurCost;
+
+  // ── 2. PROFIT RESPONSE augmentation ─────────────────────────────────────
+  // The /quote/{id}/profit response has same structure as quote API
+  // It has cost in quoteTotalPrice AND in quoteItem[].quoteItem[].itemTotalPrice
+  if(p){
+    dbg('info','Profit response keys: '+Object.keys(p).slice(0,8).join(', '));
+
+    // 2a. Quote-level cost from profit response quoteTotalPrice
+    const ptp=p.quoteTotalPrice||p.placeTotalPrice||[];
+    if(ptp.length){
+      const ptot=parsePrices(ptp,rm);
+      dbg('info','profit.quoteTotalPrice → onetimeRev='+ptot.onetimeRev
+          +' recurRev='+ptot.recurRev+' onetimeCost='+ptot.onetimeCost+' recurCost='+ptot.recurCost);
+      // Always prefer profit response totals if they have cost — it's the authoritative source
+      if(ptot.onetimeCost>0){onetimeCost=ptot.onetimeCost;dbg('ok','Onetime cost from profit response: '+onetimeCost);}
+      if(ptot.recurCost>0)  {recurCost=ptot.recurCost;    dbg('ok','Recurring cost from profit response: '+recurCost);}
+      if(onetimeRev===0&&ptot.onetimeRev>0) onetimeRev=ptot.onetimeRev;
+      if(recurRev===0  &&ptot.recurRev>0)   recurRev=ptot.recurRev;
+    }
+
+    // 2b. Per-item cost from profit response quoteItem — build a map by item id
+    // So line items can be enriched with individual costs from the profit endpoint
+    const profitItemCostMap={};
+    for(const grp of(p.quoteItem||[])){
+      for(const it of(grp.quoteItem||[])){
+        const itpP=parsePrices(it.itemTotalPrice||[],rm);
+        const itemId=(it.product&&it.product.id)||it.id||'';
+        const itemName=(it.product&&it.product.name)||(it.productOffering&&it.productOffering.name)||'';
+        if(itpP.onetimeCost>0||itpP.recurCost>0){
+          profitItemCostMap[itemId]={onetimeCost:itpP.onetimeCost,recurCost:itpP.recurCost,name:itemName};
+          profitItemCostMap[itemName]={onetimeCost:itpP.onetimeCost,recurCost:itpP.recurCost,name:itemName};
+          dbg('info','  profit item cost: '+itemName+' onetimeCost='+itpP.onetimeCost+' recurCost='+itpP.recurCost);
+        }
+      }
+    }
+
+    // profitItemCostMap built — enrichment runs after lineItems are built (step 3)
+  }
+
+  const revenue   =onetimeRev+recurRev;
+  const totalCost =onetimeCost+recurCost;
+  const gp        =revenue-totalCost;
+  const margin    =revenue>0?(gp/revenue*100):0;
+
+  dbg(revenue>0?'ok':'err',
+    'TOTALS → Rev='+revenue.toFixed(2)+' Cost='+totalCost.toFixed(2)
+    +' GP='+gp.toFixed(2)+' Margin='+margin.toFixed(2)+'%');
+
+  // ── 3. LINE ITEMS ────────────────────────────────────────────────────────
+  lineItems=[];
+  for(const grp of(q.quoteItem||[])){
+    for(const it of(grp.quoteItem||[])){
+      const name=(it.product&&it.product.name)||(it.productOffering&&it.productOffering.name)||it.name||'Item';
+      const qty=Number(it.quantity||it.qty||1);
+      const itp=parsePrices(it.itemTotalPrice||[],rm);
+      // itemTotalPrice is already ×qty — divide back to unit price
+      const uOR=qty?itp.onetimeRev/qty:0,  uRR=qty?itp.recurRev/qty:0;
+      const uOC=qty?itp.onetimeCost/qty:0, uRC=qty?itp.recurCost/qty:0;
+      dbg('info','  [item] '+name+' qty='+qty
+          +' totRev='+(itp.onetimeRev+itp.recurRev).toFixed(0)
+          +' totCost='+(itp.onetimeCost+itp.recurCost).toFixed(0));
+      lineItems.push({name,qty,
+        listPrice:uOR+uRR, cost:uOC+uRC,
+        onetimeRev:uOR, recurringRev:uRR, onetimeCost:uOC, recurringCost:uRC});
+    }
+  }
+
+  // ── 3b. Enrich lineItems with per-item cost from profit response ───────────
+  // Runs AFTER lineItems are built so the forEach has items to iterate
+  if(p){
+    // Rebuild profitItemCostMap here (it was built in step 2 but enrichment is now here)
+    const pMap={};
+    for(const grp of(p.quoteItem||[])){
+      for(const it of(grp.quoteItem||[])){
+        const itpP=parsePrices(it.itemTotalPrice||[],rm);
+        const iId=(it.product&&it.product.id)||it.id||'';
+        const iName=(it.product&&it.product.name)||(it.productOffering&&it.productOffering.name)||'';
+        if(itpP.onetimeCost>0||itpP.recurCost>0){
+          pMap[iId]  ={onetimeCost:itpP.onetimeCost,recurCost:itpP.recurCost};
+          pMap[iName]={onetimeCost:itpP.onetimeCost,recurCost:itpP.recurCost};
+        }
+      }
+    }
+    lineItems.forEach(li=>{
+      if(li.cost===0){
+        const pc=pMap[li.name]||pMap[li.id]||null;
+        if(pc){
+          li.onetimeCost  =pc.onetimeCost/li.qty;
+          li.recurringCost=pc.recurCost/li.qty;
+          li.cost         =li.onetimeCost+li.recurringCost;
+          dbg('ok','  enriched: '+li.name+' cost='+li.cost.toFixed(2));
+        }
+      }
+    });
+  }
+
+  // ── store deal ───────────────────────────────────────────────────────────
+  deal={revenue,totalCost,gp,margin,
+    listPrice:revenue,discountAmt:0,
+    onetimeRev,recurringRev:recurRev,onetimeCost,recurringCost:recurCost,
+    currency:cur,recurMonths:rm};
+  wi={discount:0,costMult:100,volAdj:0};estMode=false;
+
+  // ── topbar ───────────────────────────────────────────────────────────────
+  document.getElementById('tb-qid').value=q.id||quoteId;
+  const st=q.state||q.quoteStatus||'';
+  const stEl=document.getElementById('tb-state');
+  if(st){stEl.style.display='';stEl.textContent=st;}else stEl.style.display='none';
+  const envEl=document.getElementById('tb-env');
+  if(ACTIVE_ENV){envEl.style.display='';envEl.textContent=ACTIVE_ENV.name;}
+  document.getElementById('tb-av').textContent=(authUser||'AU').slice(0,2).toUpperCase();
+  document.getElementById('tb-nm').textContent=authUser||'User';
+
+  renderAll();
+}
+
+// ═══════════════════════════════════════
+// COST STATE
+// ═══════════════════════════════════════
+function costSt(){
+  // Check whether individual line items have cost configured
+  // deal.totalCost may exist (from quoteTotalPrice) even when item-level cost is missing
+  if(!lineItems.length) return 'full';
+  const w  = lineItems.filter(l=>l.cost>0 && l.listPrice>0).length;
+  const wo = lineItems.filter(l=>l.cost===0 && l.listPrice>0).length;
+  if(wo===0) return 'full';
+  if(w===0)  return 'none';
+  return 'partial';
+}
+function effC(li){
+  if(li.cost>0) return li.cost;
+  return estMode ? li.listPrice : 0;
+}
+function effCot(li){
+  if(li.onetimeCost>0) return li.onetimeCost;
+  return estMode ? li.onetimeRev : 0;
+}
+function effCrc(li){
+  if(li.recurringCost>0) return li.recurringCost;
+  return estMode ? li.recurringRev : 0;
+}
+function toggleEst(){estMode=document.getElementById('est-chk').checked;renderAll();}
+
+// ═══════════════════════════════════════
+// FORMAT
+// ═══════════════════════════════════════
+function fmt(v){
+  if(v==null||isNaN(v))return'—';
+  const a=Math.abs(v),s=v<0?'-':'';
+  if(a>=1e6)return s+'$'+(a/1e6).toFixed(2)+'M';
+  if(a>=1e3)return s+'$'+(a/1e3).toFixed(1)+'K';
+  return s+'$'+a.toFixed(0);
+}
+function fmtC(v,cur){
+  if(v==null||isNaN(v))return'—';
+  return(cur||'Baht')+' '+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+const fp =v=>isNaN(v)?'—':v.toFixed(1)+'%';
+const mc =m=>m>=35?'var(--green)':m>=20?'var(--amber)':'var(--red)';
+const mb =m=>`<span class="badge ${m>=35?'bg':m>=20?'ba':'br'}">${fp(m)}</span>`;
+const tc =()=>isDark?'#7a91a8':'#555';
+const gc =()=>isDark?'rgba(255,255,255,.04)':'rgba(0,0,0,.07)';
+
+// ═══════════════════════════════════════
+// RENDER ALL
+// ═══════════════════════════════════════
+function renderAll(){
+  updateEstBar();
+  renderKPIs();renderLI();renderWF();renderCostChart();renderMH();
+  renderWI();renderScenarios();
+  const ro=document.getElementById('raw-out');
+  if(ro&&ro.dataset.mode==='v')showRaw('v');
+}
+
+function updateEstBar(){
+  const st=costSt();
+  const bar=document.getElementById('est-bar');
+  if(st==='full'){bar.style.display='none';return;}
+  bar.style.display='flex';
+  const miss=lineItems.filter(l=>l.cost===0&&l.listPrice>0).length;
+  document.getElementById('est-note').innerHTML=st==='none'
+    ?'<span class="bgw">⚠ Cost not configured in catalog for any item</span>'
+    :`<span class="bgw">⚠ Cost missing for ${miss} of ${lineItems.length} item${lineItems.length>1?'s':''}</span>`;
+  document.getElementById('est-chk').checked=estMode;
+}
+
+// ── KPI Cards ──────────────────────────────────────────────────────────────
+function renderKPIs(){
+  const {onetimeRev,recurringRev,onetimeCost,recurringCost,currency,recurMonths}=deal;
+  const cur=currency||'Baht';
+  const rl='×'+recurMonths+' mo';
+  const st=costSt();
+  const effTC=lineItems.length?lineItems.reduce((s,l)=>s+effC(l)*l.qty,0):deal.totalCost;
+  const effGP=deal.revenue-effTC;
+  const effM=deal.revenue>0?(effGP/deal.revenue*100):0;
+  const unk=st!=='full'&&!estMode;
+  const isE=estMode&&st!=='full';
+  const be=t=>`<div class="bge">~ ${t}</div>`;
+  const bw=t=>`<div class="bgw">⚠ ${t}</div>`;
+
+  const K=[
+    {l:'Total Revenue',v:fmtC(deal.revenue,cur),c:'var(--accent)',b:'',
+     s:(onetimeRev||recurringRev)?'Onetime '+fmtC(onetimeRev,cur)+' + Recurring '+fmtC(recurringRev,cur)+' ('+rl+')':''},
+    {l:'Total Cost',v:unk?'—':fmtC(effTC,cur),c:'var(--amber)',
+     s:unk?'':(onetimeCost||recurringCost)?'Onetime '+fmtC(onetimeCost,cur)+' + Recurring '+fmtC(recurringCost,cur)+' ('+rl+')':'from pricing catalog',
+     b:unk?bw(st==='none'?'Cost not configured in catalog':'Partial — some items missing cost'):isE?be(st==='partial'?'Partially estimated — missing = Revenue':'All estimated = Revenue'):''},
+    {l:'Gross Profit',v:unk?'—':fmtC(effGP,cur),c:unk?'var(--amber)':effGP>=0?'var(--green)':'var(--red)',
+     s:unk?'':'Revenue minus Total Cost',
+     b:unk?bw('Cannot compute — cost not in catalog'):isE?be('Based on estimated cost'):''},
+    {l:'Profit Margin',v:unk?'—':fp(effM),c:unk?'var(--amber)':mc(effM),
+     s:unk?'':effM>=35?'healthy ✓':effM>=20?'moderate ⚠':'at risk ✗',
+     b:unk?bw('Unreliable — cost not in catalog'):isE?be('0% margin on items without catalog cost'):''},
+  ];
+  document.getElementById('kgrid').innerHTML=K.map(k=>`
+    <div class="kcard">
+      <div class="klbl">${k.l}</div>
+      <div class="kval" style="color:${k.c}">${k.v}</div>
+      ${k.s?`<div class="ksub">${k.s}</div>`:''}
+      ${k.b||''}
+    </div>`).join('');
+}
+
+// ── Line Items ──────────────────────────────────────────────────────────────
+function renderLI(){
+  if(!lineItems.length){
+    document.getElementById('li-wrap').innerHTML='<p style="font-size:13px;color:var(--muted)">No line items found. See Raw JSON.</p>';
+    return;
+  }
+  const rows=lineItems.map(li=>{
+    const lr=li.listPrice*li.qty;
+    const ec=effC(li)*li.qty;
+    const lm=lr>0&&ec>0?(lr-ec)/lr*100:null;
+    const miss=li.cost===0&&li.listPrice>0;
+    let cogs,marg;
+    if(miss&&!estMode){
+      cogs=`<span style="font-size:10px;color:var(--amber)">⚠ Not in catalog</span>`;
+      marg=`<span style="font-size:10px;color:var(--amber)">⚠ N/A</span>`;
+    }else if(miss&&estMode){
+      cogs=`<span style="color:var(--amber)">~${fmt(ec)}</span>`;
+      marg=lm!==null?`<span class="badge ba">~${lm.toFixed(1)}%</span>`:'—';
+    }else{
+      cogs=fmt(ec);
+      marg=lm!==null?mb(lm):mb(0);
+    }
+    return`<tr><td>${li.name}</td><td class="num">${li.qty}</td>
+      <td class="num">${fmt(li.listPrice)}</td><td class="num">${fmt(lr)}</td>
+      <td class="num">${cogs}</td><td class="num">${marg}</td></tr>`;
+  }).join('');
+
+  const tR=lineItems.reduce((s,l)=>s+l.listPrice*l.qty,0);
+  const tC=lineItems.reduce((s,l)=>s+effC(l)*l.qty,0);
+  const tM=tR>0&&tC>0?(tR-tC)/tR*100:null;
+  const anyM=lineItems.some(l=>l.cost===0&&l.listPrice>0);
+  const tCcell=anyM&&!estMode?`<span style="font-size:10px;color:var(--amber)">⚠ Partial</span>`:anyM&&estMode?`<span style="color:var(--amber)">~${fmt(tC)}</span>`:fmt(tC);
+  const tMcell=anyM&&!estMode?`<span style="font-size:10px;color:var(--amber)">⚠ Partial</span>`:tM!==null?mb(tM):'—';
+
+  document.getElementById('li-wrap').innerHTML=`
+    <table class="tbl2"><thead><tr>
+      <th>Product / Service</th><th class="num">Qty</th><th class="num">Unit List</th>
+      <th class="num">Ext. Revenue</th><th class="num">Ext. COGS</th><th class="num">Margin</th>
+    </tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr class="tot"><td>Total</td><td></td><td></td>
+      <td class="num">${fmt(tR)}</td><td class="num">${tCcell}</td><td class="num">${tMcell}</td>
+    </tr></tfoot></table>`;
+}
+
+// ── Waterfall ──────────────────────────────────────────────────────────────
+function renderWF(){
+  const {onetimeRev,recurringRev,currency}=deal;
+  const effTC=lineItems.reduce((s,l)=>s+effC(l)*l.qty,0)||deal.totalCost;
+  const rev=deal.revenue, gp=rev-effTC;
+  const st=costSt(), unk=st!=='full'&&!estMode, isE=estMode&&st!=='full';
+  const mx=Math.max(rev,effTC,1);
+  const rows=[];
+
+  if(onetimeRev||recurringRev){
+    rows.push({l:'Onetime revenue',   v:onetimeRev,   c:'var(--accent)',p:onetimeRev/mx*100});
+    rows.push({l:'Recurring revenue', v:recurringRev, c:'#4a90d9',      p:recurringRev/mx*100});
+    rows.push({l:'Total revenue',     v:rev,          c:'var(--accent)',p:rev/mx*100,sep:true,bold:true});
+  }else{
+    rows.push({l:'Total revenue',v:rev,c:'var(--accent)',p:rev/mx*100,bold:true});
+  }
+
+  if(unk){
+    rows.push({l:'(-) COGS',warn:st==='none'?'⚠ Cost not configured in catalog':'⚠ Partial — some items missing catalog cost'});
+  }else{
+    const effOC=lineItems.reduce((s,l)=>s+effCot(l)*l.qty,0)||deal.onetimeCost;
+    const effRC=lineItems.reduce((s,l)=>s+effCrc(l)*l.qty,0)||deal.recurringCost;
+    if(effOC||effRC){
+      rows.push({l:'Onetime cost'+(isE?' (est)':''),  v:-effOC,  c:'var(--amber)',p:effOC/mx*100});
+      rows.push({l:'Recurring cost'+(isE?' (est)':''),v:-effRC,  c:'#d47c00',    p:effRC/mx*100});
+      rows.push({l:'Total cost'+(isE?' (est)':''),    v:-effTC,  c:'var(--amber)',p:effTC/mx*100,sep:true,bold:true});
+    }else{
+      rows.push({l:'(-) COGS',v:-effTC,c:'var(--amber)',p:effTC/mx*100});
+    }
+  }
+  rows.push({l:'Gross profit',v:gp,
+    c:unk?'var(--amber)':gp>=0?'var(--green)':'var(--red)',
+    p:Math.abs(gp)/mx*100,sep:true,bold:true,
+    warn:unk?'⚠ Cannot compute without cost':null});
+
+  document.getElementById('wf-wrap').innerHTML=rows.map(r=>`
+    ${r.sep?'<div class="wfsep"></div>':''}
+    <div class="wfrow">
+      <div class="wflbl ${r.bold?'b':''}">${r.l||''}</div>
+      <div class="wfbg">${r.warn
+        ?`<span style="font-size:11px;color:var(--amber);padding-left:6px;line-height:22px">${r.warn}</span>`
+        :`<div class="wfbar" style="width:${Math.min(100,Math.max(0,r.p||0))}%;background:${r.c};opacity:${r.bold?1:.82}"></div>`
+      }</div>
+      <div class="wfval" style="color:${r.warn?'var(--amber)':r.v>=0?(r.c||'var(--text)'):'var(--red)'}">
+        ${r.warn?'—':fmt(Math.abs(r.v||0))}
+      </div>
+    </div>`).join('');
+}
+
+// ── Cost Chart ──────────────────────────────────────────────────────────────
+function renderCostChart(){
+  if(cChart)cChart.destroy();
+  const labels=lineItems.length?lineItems.map(l=>l.name.length>24?l.name.slice(0,22)+'…':l.name):['Revenue','COGS'];
+  const hasB=lineItems.some(l=>l.onetimeRev||l.recurringRev);
+  let ds;
+  if(lineItems.length&&hasB){
+    ds=[
+      {label:'Onetime Revenue',  data:lineItems.map(l=>l.onetimeRev*l.qty),   backgroundColor:'rgba(0,194,255,.78)',borderRadius:4,stack:'r'},
+      {label:'Recurring Revenue',data:lineItems.map(l=>l.recurringRev*l.qty),  backgroundColor:'rgba(0,194,255,.35)',borderRadius:4,stack:'r'},
+      {label:'Onetime Cost',     data:lineItems.map(l=>effCot(l)*l.qty),       backgroundColor:'rgba(255,171,64,.78)',borderRadius:4,stack:'c'},
+      {label:'Recurring Cost',   data:lineItems.map(l=>effCrc(l)*l.qty),       backgroundColor:'rgba(255,171,64,.35)',borderRadius:4,stack:'c'},
+    ];
+  }else if(lineItems.length){
+    ds=[
+      {label:'Revenue',data:lineItems.map(l=>l.listPrice*l.qty),backgroundColor:'rgba(0,194,255,.7)',borderRadius:4},
+      {label:'COGS',   data:lineItems.map(l=>effC(l)*l.qty),     backgroundColor:'rgba(255,171,64,.7)',borderRadius:4},
+    ];
+  }else{
+    ds=[{data:[deal.revenue,deal.totalCost],backgroundColor:['rgba(0,194,255,.7)','rgba(255,171,64,.7)'],borderRadius:4}];
+  }
+  cChart=new Chart(document.getElementById('cost-chart'),{type:'bar',data:{labels,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:tc(),font:{size:10},boxWidth:10}}},
+      scales:{x:{ticks:{color:tc(),font:{size:10}},grid:{color:gc()},stacked:true},
+              y:{ticks:{color:tc(),font:{size:10},callback:v=>fmt(v)},grid:{color:gc()},stacked:true}}}});
+}
+
+// ── Margin Health ──────────────────────────────────────────────────────────
+function renderMH(){
+  const effTC=lineItems.reduce((s,l)=>s+effC(l)*l.qty,0)||deal.totalCost;
+  const m=deal.revenue>0?((deal.revenue-effTC)/deal.revenue*100):0;
+  const pct=Math.max(0,Math.min(100,m));
+  const clr=mc(m);
+  const st=m>=35?'Healthy':m>=20?'Moderate':'At Risk';
+  const unk=costSt()!=='full'&&!estMode;
+  const cur=deal.currency||'Baht';
+  document.getElementById('mh-wrap').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px">
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:3px">Gross margin</div>
+        <div style="font-size:28px;font-weight:700;color:${unk?'var(--amber)':clr}">${unk?'—':fp(m)}</div></div>
+      <div style="text-align:right">
+        <span class="badge ${m>=35?'bg':m>=20?'ba':'br'}" style="font-size:12px;padding:5px 12px">${unk?'⚠ Cost not in catalog':st}</span>
+        <div style="font-size:11px;color:var(--muted);margin-top:5px">
+          Rev: ${fmtC(deal.revenue,cur)} &nbsp;|&nbsp; Cost: ${unk?'—':fmtC(effTC,cur)} &nbsp;|&nbsp; GP: ${unk?'—':fmtC(deal.revenue-effTC,cur)}
+        </div>
+      </div>
+    </div>
+    <div class="mbwrap"><div class="mbfill" style="width:${unk?0:pct}%;background:${clr}"></div>
+      <div class="mbtick" style="left:20%"></div><div class="mbtick" style="left:35%"></div></div>
+    <div style="display:flex;gap:16px;margin-top:5px;font-size:10px;color:var(--muted)">
+      <span>| 20% — minimum</span><span>| 35% — target</span></div>`;
+}
+
+// ── What-If ─────────────────────────────────────────────────────────────────
+function wiCalc(){
+  const vf=1+wi.volAdj/100;
+  const rev=deal.revenue*vf*(1-wi.discount/100);
+  const effTC=(lineItems.reduce((s,l)=>s+effC(l)*l.qty,0)||deal.totalCost)*vf*(wi.costMult/100);
+  const gp=rev-effTC;
+  return{revenue:rev,totalCost:effTC,gp,margin:rev>0?(gp/rev*100):0};
+}
+function renderWI(){
+  document.getElementById('wi-sliders').innerHTML=`
+    <div class="slg"><div class="slt"><span class="slnm">Additional discount %</span><span class="slout" id="wo-d">+0%</span></div>
+      <input type="range" min="0" max="30" step="1" value="${wi.discount}" id="wr-d" oninput="wiUp()"></div>
+    <div class="slg"><div class="slt"><span class="slnm">Cost variance</span><span class="slout" id="wo-c">0%</span></div>
+      <input type="range" min="70" max="130" step="1" value="${wi.costMult}" id="wr-c" oninput="wiUp()"></div>
+    <div class="slg"><div class="slt"><span class="slnm">Volume adjustment %</span><span class="slout" id="wo-v">0%</span></div>
+      <input type="range" min="-30" max="50" step="1" value="${wi.volAdj}" id="wr-v" oninput="wiUp()"></div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="tbtn" onclick="saveWiSc()">Save as scenario</button>
+      <button class="tbtn" onclick="resetWI()">Reset</button>
+    </div>`;
+  wiUp();
+}
+function wiUp(){
+  wi.discount=+document.getElementById('wr-d').value;
+  wi.costMult=+document.getElementById('wr-c').value;
+  wi.volAdj  =+document.getElementById('wr-v').value;
+  document.getElementById('wo-d').textContent=(wi.discount>=0?'+':'')+wi.discount+'%';
+  document.getElementById('wo-c').textContent=(wi.costMult-100>=0?'+':'')+(wi.costMult-100)+'%';
+  document.getElementById('wo-v').textContent=(wi.volAdj>=0?'+':'')+wi.volAdj+'%';
+  const w=wiCalc(),rd=w.revenue-deal.revenue,gd=w.gp-deal.gp,md=w.margin-deal.margin;
+  document.getElementById('wi-kpis').innerHTML=[
+    {l:'Net revenue',  v:fmt(w.revenue),      d:rd,u:''},
+    {l:'Gross profit', v:fmt(w.gp),           d:gd,u:''},
+    {l:'Gross margin', v:fp(w.margin),        d:md,u:'pp'},
+    {l:'Revenue delta',v:(rd>=0?'+':'')+fmt(rd),d:rd,u:''},
+  ].map(k=>`<div class="kcard" style="padding:11px 13px">
+    <div class="klbl" style="font-size:10px">${k.l}</div>
+    <div class="kval" style="font-size:17px;color:${mc(w.margin)}">${k.v}</div>
+    ${k.d!==0?`<div class="ksub" style="color:${k.d>0?'var(--green)':'var(--red)'}">${k.d>0?'▲':'▼'} ${k.u==='pp'?Math.abs(md).toFixed(1)+'pp':fmt(Math.abs(k.d))}</div>`:''}</div>`).join('');
+  if(wiChart)wiChart.destroy();
+  wiChart=new Chart(document.getElementById('wi-chart'),{type:'bar',
+    data:{labels:['Revenue','COGS','Gross Profit'],datasets:[
+      {label:'Baseline',data:[deal.revenue,deal.totalCost,deal.gp],backgroundColor:'rgba(0,194,255,.5)',borderRadius:4},
+      {label:'What-if', data:[w.revenue,   w.totalCost,   w.gp],   backgroundColor:'rgba(0,230,118,.5)',borderRadius:4},
+    ]},options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:tc(),font:{size:10},boxWidth:10}}},
+      scales:{x:{ticks:{color:tc(),font:{size:10}},grid:{display:false}},
+              y:{ticks:{color:tc(),font:{size:10},callback:v=>fmt(v)},grid:{color:gc()}}}}});
+  // Sensitivity
+  const D=[0,5,10,15,20,25,30],C=[70,80,90,100,110,120,130];
+  let h=`<table class="stbl"><thead><tr><th>Disc \\ Cost</th>`;
+  C.forEach(c=>{h+=`<th>${c>=100?'+':''}${c-100}%</th>`;});h+=`</tr></thead><tbody>`;
+  D.forEach(d=>{h+=`<tr><th>${d}%</th>`;
+    C.forEach(c=>{
+      const vf=1+wi.volAdj/100;
+      const r=deal.revenue*vf*(1-d/100);
+      const co=(lineItems.reduce((s,l)=>s+effC(l)*l.qty,0)||deal.totalCost)*vf*(c/100);
+      const m=r>0?((r-co)/r*100):0;
+      const bg=m>=35?'rgba(0,230,118,.18)':m>=20?'rgba(255,171,64,.18)':'rgba(255,82,82,.18)';
+      const fg=m>=35?'var(--green)':m>=20?'var(--amber)':'var(--red)';
+      const act=d===wi.discount&&c===wi.costMult;
+      h+=`<td style="background:${bg};color:${fg};font-weight:${act?700:400}"${act?' class="sact"':''}>${m.toFixed(1)}%</td>`;
+    });h+=`</tr>`;});
+  document.getElementById('sens-wrap').innerHTML=h+`</tbody></table>`;
+}
+function saveWiSc(){
+  const k=scenarios.filter(s=>s.name.startsWith('Custom')).length+1;
+  scenarios.push({name:`Custom ${k}`,desc:`Disc +${wi.discount}%, Cost ${wi.costMult-100>=0?'+':''}${wi.costMult-100}%`,discount:wi.discount,costMult:wi.costMult,volAdj:wi.volAdj});
+  alert(`Saved as "Custom ${k}"`);
+  if(document.getElementById('tab-sc').style.display!=='none')renderScenarios();
+}
+function resetWI(){wi={discount:0,costMult:100,volAdj:0};renderWI();}
+
+// ── Scenarios ──────────────────────────────────────────────────────────────
+function scCalc(s){
+  const vf=1+s.volAdj/100;
+  const rev=deal.revenue*vf*(1-s.discount/100);
+  const co=(lineItems.reduce((a,l)=>a+effC(l)*l.qty,0)||deal.totalCost)*vf*(s.costMult/100);
+  const gp=rev-co;
+  return{revenue:rev,gp,margin:rev>0?(gp/rev*100):0};
+}
+function renderScenarios(){
+  document.getElementById('scgrid').innerHTML=scenarios.map((s,i)=>{
+    const r=scCalc(s);
+    return`<div class="sccard ${i===activeSc?'on':''}" onclick="selSc(${i})">
+      <div class="scnm">${s.name}</div><div class="scds">${s.desc}</div>
+      <div class="scmg" style="color:${mc(r.margin)}">${fp(r.margin)}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">${fmt(r.revenue)} revenue</div></div>`;
+  }).join('');
+  if(scChart)scChart.destroy();
+  const margins=scenarios.map(s=>scCalc(s).margin);
+  const revenues=scenarios.map(s=>scCalc(s).revenue);
+  scChart=new Chart(document.getElementById('sc-chart'),{type:'bar',
+    data:{labels:scenarios.map(s=>s.name),datasets:[
+      {label:'Gross margin %',data:margins,backgroundColor:margins.map(m=>m>=35?'rgba(0,230,118,.7)':m>=20?'rgba(255,171,64,.7)':'rgba(255,82,82,.7)'),borderRadius:4,yAxisID:'y'},
+      {label:'Revenue',data:revenues,type:'line',borderColor:'rgba(0,194,255,.8)',backgroundColor:'transparent',pointBackgroundColor:'var(--accent)',tension:.35,yAxisID:'y2',pointRadius:5},
+    ]},options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:tc(),font:{size:11},boxWidth:11}}},
+      scales:{x:{ticks:{color:tc(),font:{size:10}},grid:{display:false}},
+              y:{ticks:{color:tc(),font:{size:10},callback:v=>v.toFixed(0)+'%'},grid:{color:gc()}},
+              y2:{position:'right',ticks:{color:tc(),font:{size:10},callback:v=>fmt(v)},grid:{display:false}}}}});
+}
+function selSc(i){activeSc=i;const s=scenarios[i];wi.discount=s.discount;wi.costMult=s.costMult;wi.volAdj=s.volAdj;renderScenarios();showTab('wi');renderWI();}
+
+// ═══════════════════════════════════════
+// RAW JSON
+// ═══════════════════════════════════════
+function showRaw(mode){
+  const el=document.getElementById('raw-out');
+  el.dataset.mode=mode;
+  if(mode==='q'){el.textContent=rawQ?JSON.stringify(rawQ,null,2):'Quote not loaded.';el.style.borderColor='rgba(0,194,255,.3)';}
+  else if(mode==='p'){el.textContent=rawP?JSON.stringify(rawP,null,2):'Profit report not available.';el.style.borderColor='rgba(255,171,64,.3)';}
+  else{el.textContent=JSON.stringify({quoteId,deal,lineItems,
+    NOTE:'revenue=dutyFreeAmount.value  cost=price.cost.value'},null,2);el.style.borderColor='rgba(0,230,118,.3)';}
+  const body=document.getElementById('raw-body');
+  if(body&&body.classList.contains('hidden')){body.classList.remove('hidden');document.getElementById('raw-chev').classList.add('open');}
+}
+
+// ═══════════════════════════════════════
+// COLLAPSIBLE PANELS
+// ═══════════════════════════════════════
+function togglePanel(bodyId,chevId){
+  const body=document.getElementById(bodyId);
+  const chev=document.getElementById(chevId);
+  if(!body)return;
+  const hidden=body.classList.toggle('hidden');
+  if(chev)chev.classList.toggle('open',!hidden);
+  try{sessionStorage.setItem('p-'+bodyId,hidden?'0':'1');}catch(e){}
+}
+
+// ═══════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════
+function showTab(id){
+  ['ov','wi','sc'].forEach(t=>{document.getElementById('tab-'+t).style.display=t===id?'':'none';});
+  document.querySelectorAll('.aptab').forEach((el,i)=>{el.classList.toggle('on',['ov','wi','sc'][i]===id);});
+  if(id==='wi')renderWI();if(id==='sc')renderScenarios();
+}
+function toggleTheme(){
+  isDark=!isDark;
+  document.body.classList.toggle('light',!isDark);
+  document.getElementById('theme-btn').textContent=isDark?'☀ Light':'◑ Dark';
+  [cChart,wiChart,scChart].forEach(c=>{if(c)c.destroy();});cChart=wiChart=scChart=null;
+  if(rawQ)renderAll();
+}
+function showLoad(m){document.getElementById('ld-txt').textContent=m||'Loading…';document.getElementById('ld').style.display='flex';}
+function hideLoad(){document.getElementById('ld').style.display='none';}
+function setApiErr(m){const e=document.getElementById('api-err');if(m){e.textContent=m;e.style.display='';}else e.style.display='none';}
+function toggleDbg(){document.getElementById('dbg-panel').style.display=document.getElementById('dbg-chk').checked?'block':'none';}
+function dbg(type,msg){
+  const el=document.getElementById('dbg-panel');if(!el)return;
+  const cls={ok:'dok',err:'derr',warn:'dwarn',info:'dinfo'}[type]||'dinfo';
+  const ts=new Date().toLocaleTimeString();
+  el.innerHTML+=`<span class="${cls}">[${ts}] ${String(msg).replace(/</g,'&lt;')}</span>\n`;
+  el.scrollTop=el.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// EXPORT — EXCEL + PDF
+// ═══════════════════════════════════════════════════════════════════════════
+
+function toggleExportMenu(e) {
+  e.stopPropagation();
+  document.getElementById('exp-menu').classList.toggle('open');
+}
+document.addEventListener('click', () => {
+  const m = document.getElementById('exp-menu');
+  if (m) m.classList.remove('open');
+});
+
+// ── Shared helpers ─────────────────────────────────────────────────────────
+function exportFilename(ext) {
+  const d = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  return 'CPQ_Profitability_' + (quoteId||'report') + '_' + d + '.' + ext;
+}
+
+function fmtNum(v) {
+  if (v == null || isNaN(v)) return 0;
+  return Math.round(v * 100) / 100;
+}
+
+function wiData() {
+  // Always show — baseline if sliders untouched
+  const w = wiCalc();
+  return {
+    discount  : wi.discount,
+    costMult  : wi.costMult,
+    volAdj    : wi.volAdj,
+    revenue   : w.revenue,
+    totalCost : w.totalCost,
+    gp        : w.gp,
+    margin    : w.margin,
+    baseRev   : deal.revenue,
+    baseCost  : deal.totalCost,
+    baseGP    : deal.gp,
+    baseMargin: deal.margin,
+  };
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// EXCEL EXPORT (SheetJS)
+// ══════════════════════════════════════════════════════════════════════════
+function exportExcel() {
+  document.getElementById('exp-menu').classList.remove('open');
+  if (typeof XLSX === 'undefined') { alert('Excel library not loaded yet. Please try again.'); return; }
+  if (!deal.revenue) { alert('Load a quote first before exporting.'); return; }
+
+  const cur  = deal.currency || 'Baht';
+  const effTC = lineItems.length ? lineItems.reduce((s,l) => s + effC(l)*l.qty, 0) : deal.totalCost;
+  const effGP = deal.revenue - effTC;
+  const effM  = deal.revenue > 0 ? (effGP / deal.revenue * 100) : 0;
+  const w     = wiData();
+  const rl    = '×' + deal.recurMonths + ' mo';
+
+  // Pre-format helpers — return plain strings/numbers safe for SheetJS
+  const n2  = v => isNaN(v) ? 0 : Math.round(v * 100) / 100;
+  const pct = v => isNaN(v) ? '0.0%' : n2(v).toFixed(1) + '%';
+  const amt = v => isNaN(v) ? '0.00' : n2(v).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  // Each row is a plain array of strings or numbers
+  // Using strings throughout avoids SheetJS type/format corruption
+  const rows = [];
+  const R  = (...cells) => rows.push(cells);
+  const BR = () => rows.push([]);
+
+  // ── HEADER ──────────────────────────────────────────────────────────────
+  R('CPQ Deal Profitability Report');
+  R('Quote ID:', quoteId,  '', 'Environment:', ACTIVE_ENV ? ACTIVE_ENV.name : '—');
+  R('Date:', new Date().toLocaleDateString(), '', 'Currency:', cur);
+  R('Contract:', deal.recurMonths + ' months', '', 'Prepared by:', authUser || '—');
+  BR();
+
+  // ── DEAL SUMMARY ─────────────────────────────────────────────────────────
+  R('DEAL SUMMARY');
+  R('Metric', 'Value (' + cur + ')', 'Detail');
+  R('Total Revenue',  amt(deal.revenue),
+    'Onetime ' + amt(deal.onetimeRev) + ' + Recurring ' + amt(deal.recurringRev) + ' (' + rl + ')');
+  R('Total Cost',     amt(effTC),
+    'Onetime ' + amt(deal.onetimeCost) + ' + Recurring ' + amt(deal.recurringCost) + ' (' + rl + ')');
+  R('Gross Profit',   amt(effGP), '');
+  R('Profit Margin',  pct(effM),  effM >= 35 ? 'Healthy' : effM >= 20 ? 'Moderate' : 'At Risk');
+  BR();
+
+  // ── PROFITABILITY WATERFALL ───────────────────────────────────────────────
+  R('PROFITABILITY WATERFALL');
+  R('Line Item', cur + ' Amount');
+  R('Onetime Revenue',   amt(deal.onetimeRev));
+  R('Recurring Revenue', amt(deal.recurringRev));
+  R('Total Revenue',     amt(deal.revenue));
+  R('Onetime Cost',      amt(deal.onetimeCost));
+  R('Recurring Cost',    amt(deal.recurringCost));
+  R('Total Cost',        amt(effTC));
+  R('Gross Profit',      amt(effGP));
+  R('Profit Margin %',   pct(effM));
+  BR();
+
+  // ── QUOTE LINE ITEMS ──────────────────────────────────────────────────────
+  R('QUOTE LINE ITEMS');
+  R('Product / Service', 'Qty',
+    'Unit List (' + cur + ')', 'Ext Revenue (' + cur + ')',
+    'Ext COGS (' + cur + ')',  'Margin %');
+  lineItems.forEach(li => {
+    const lr  = li.listPrice * li.qty;
+    const ec  = effC(li) * li.qty;
+    const lm  = lr > 0 && ec > 0 ? pct((lr - ec) / lr * 100) : 'N/A';
+    R(li.name, li.qty, amt(li.listPrice), amt(lr), amt(ec), lm);
+  });
+  const totR = lineItems.reduce((s,l) => s + l.listPrice * l.qty, 0);
+  const totC = lineItems.reduce((s,l) => s + effC(l) * l.qty, 0);
+  const totM = totR > 0 && totC > 0 ? pct((totR - totC) / totR * 100) : '—';
+  R('TOTAL', '', '', amt(totR), amt(totC), totM);
+  BR();
+
+  // ── WHAT-IF ANALYSIS ─────────────────────────────────────────────────────
+  R('WHAT-IF ANALYSIS');
+  R('Parameter', 'Baseline', 'What-If', 'Delta');
+  R('Additional Discount %', '0%', wi.discount + '%',            (wi.discount >= 0 ? '+' : '') + wi.discount + '%');
+  R('Cost Variance',         '0%', (wi.costMult-100 >= 0?'+':'')+(wi.costMult-100)+'%',
+                                   (wi.costMult-100 >= 0?'+':'')+(wi.costMult-100)+'%');
+  R('Volume Adjustment',     '0%', (wi.volAdj >= 0 ? '+' : '') + wi.volAdj + '%',
+                                   (wi.volAdj >= 0 ? '+' : '') + wi.volAdj + '%');
+  R('Revenue (' + cur + ')',     amt(w.baseRev),   amt(w.revenue),
+    (w.revenue  >= w.baseRev  ? '+' : '') + amt(w.revenue  - w.baseRev));
+  R('Total Cost (' + cur + ')',  amt(w.baseCost),  amt(w.totalCost),
+    (w.totalCost >= w.baseCost ? '+' : '') + amt(w.totalCost - w.baseCost));
+  R('Gross Profit (' + cur + ')',amt(w.baseGP),    amt(w.gp),
+    (w.gp >= w.baseGP ? '+' : '') + amt(w.gp - w.baseGP));
+  R('Profit Margin %',           pct(w.baseMargin), pct(w.margin),
+    (w.margin >= w.baseMargin ? '+' : '') + n2(w.margin - w.baseMargin).toFixed(1) + 'pp');
+  BR();
+
+  // ── SCENARIO COMPARISON ───────────────────────────────────────────────────
+  R('SCENARIO COMPARISON');
+  R('Scenario', 'Description', 'Discount %', 'Cost Mult %', 'Volume Adj %',
+    'Revenue (' + cur + ')', 'Gross Profit (' + cur + ')', 'Margin %');
+  scenarios.forEach(s => {
+    const r = scCalc(s);
+    R(s.name, s.desc,
+      s.discount + '%',
+      (s.costMult-100 >= 0?'+':'') + (s.costMult-100) + '%',
+      (s.volAdj >= 0?'+':'') + s.volAdj + '%',
+      amt(r.revenue), amt(r.gp), pct(r.margin));
+  });
+  BR();
+
+  // ── SENSITIVITY MATRIX ────────────────────────────────────────────────────
+  R('SENSITIVITY MATRIX — Gross Margin % (Discount × Cost Variance)');
+  const discs = [0, 5, 10, 15, 20, 25, 30];
+  const costs = [70, 80, 90, 100, 110, 120, 130];
+  R('Discount \ Cost Variance →', ...costs.map(c => (c >= 100 ? '+' : '') + (c - 100) + '%'));
+  discs.forEach(d => {
+    const row = [d + '% discount'];
+    costs.forEach(c => {
+      const vf  = 1 + wi.volAdj / 100;
+      const rev = deal.revenue * vf * (1 - d / 100);
+      const co  = (lineItems.reduce((s,l) => s + effC(l)*l.qty, 0) || deal.totalCost) * vf * (c / 100);
+      const m   = rev > 0 ? (rev - co) / rev * 100 : 0;
+      row.push(pct(m));
+    });
+    rows.push(row);
+  });
+
+  // ── Build workbook — all values are strings/numbers, no format overrides ──
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    {wch:34}, {wch:18}, {wch:28}, {wch:16}, {wch:16}, {wch:12}, {wch:12}, {wch:12}
+  ];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Profitability Report');
+  XLSX.writeFile(wb, exportFilename('xlsx'));
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════
+// PDF EXPORT (jsPDF + autotable)
+// ══════════════════════════════════════════════════════════════════════════
+function exportPDF() {
+  document.getElementById('exp-menu').classList.remove('open');
+  if (typeof window.jspdf === 'undefined') { alert('PDF library not loaded yet. Please try again.'); return; }
+  if (!deal.revenue) { alert('Load a quote first before exporting.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc  = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const cur  = deal.currency || 'Baht';
+  const W    = doc.internal.pageSize.getWidth();
+  const effTC = lineItems.length ? lineItems.reduce((s,l)=>s+effC(l)*l.qty,0) : deal.totalCost;
+  const effGP = deal.revenue - effTC;
+  const effM  = deal.revenue>0 ? (effGP/deal.revenue*100) : 0;
+  const w     = wiData();
+
+  // ── colours ────────────────────────────────────────────────────────────
+  const DARK  = [15,  25,  35];
+  const BLUE  = [0,   194, 255];
+  const AMBER = [255, 171, 64];
+  const GREEN = [0,   180, 100];
+  const LIGHT = [245, 245, 245];
+  const WHITE = [255, 255, 255];
+  const MID   = [100, 120, 140];
+
+  let y = 0;
+
+  function addPage() {
+    doc.addPage();
+    y = 16;
+  }
+  function checkY(needed) {
+    if (y + needed > 272) addPage();
+  }
+
+  // ── HEADER ─────────────────────────────────────────────────────────────
+  doc.setFillColor(...DARK);
+  doc.rect(0, 0, W, 22, 'F');
+  doc.setTextColor(...WHITE);
+  doc.setFontSize(13);
+  doc.setFont('helvetica','bold');
+  doc.text('CPQ Profitability Report', 14, 10);
+  doc.setFontSize(8);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(...BLUE);
+  doc.text('Comviva · quote-management-service v4', 14, 16);
+  // Right side meta
+  doc.setTextColor(200, 220, 240);
+  doc.text('Quote: ' + quoteId, W-14, 9, {align:'right'});
+  doc.text((ACTIVE_ENV ? ACTIVE_ENV.name : '') + '  |  ' + new Date().toLocaleDateString(), W-14, 15, {align:'right'});
+
+  y = 28;
+
+  // ── KPI CARDS (4 cards in a row) ───────────────────────────────────────
+  const kpis = [
+    { label:'Total Revenue',  value:cur+' '+fmtNum(deal.revenue).toLocaleString('en-US',{minimumFractionDigits:2}), color:BLUE   },
+    { label:'Total Cost',     value:cur+' '+fmtNum(effTC).toLocaleString('en-US',{minimumFractionDigits:2}),        color:AMBER  },
+    { label:'Gross Profit',   value:cur+' '+fmtNum(effGP).toLocaleString('en-US',{minimumFractionDigits:2}),        color:GREEN  },
+    { label:'Profit Margin',  value:fmtNum(effM).toFixed(1)+'%',                                                    color:effM>=35?GREEN:effM>=20?AMBER:[220,60,60] },
+  ];
+  const cw = (W - 28) / 4;
+  kpis.forEach((k, i) => {
+    const x = 14 + i * (cw + 2);
+    doc.setFillColor(...LIGHT);
+    doc.roundedRect(x, y, cw, 20, 2, 2, 'F');
+    doc.setFontSize(7);
+    doc.setFont('helvetica','normal');
+    doc.setTextColor(...MID);
+    doc.text(k.label.toUpperCase(), x+4, y+6);
+    doc.setFontSize(11);
+    doc.setFont('helvetica','bold');
+    doc.setTextColor(...k.color);
+    doc.text(k.value, x+4, y+14);
+  });
+  // Sub-labels
+  doc.setFontSize(6.5);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(...MID);
+  const rl = '×'+deal.recurMonths+' mo';
+  doc.text('OT '+fmtNum(deal.onetimeRev).toLocaleString()+'  RC '+fmtNum(deal.recurringRev).toLocaleString()+' ('+rl+')', 14, y+20);
+  doc.text('OT '+fmtNum(deal.onetimeCost).toLocaleString()+'  RC '+fmtNum(deal.recurringCost).toLocaleString()+' ('+rl+')', 14+cw+2, y+20);
+
+  y += 26;
+
+  // ── WATERFALL TABLE ────────────────────────────────────────────────────
+  checkY(50);
+  doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(...DARK);
+  doc.text('Profitability Waterfall', 14, y); y += 4;
+
+  const wfRows = [
+    ['Onetime Revenue',    cur, fmtNum(deal.onetimeRev)],
+    ['Recurring Revenue',  cur, fmtNum(deal.recurringRev)],
+    ['Total Revenue',      cur, fmtNum(deal.revenue)],
+    ['Onetime Cost',       cur, fmtNum(deal.onetimeCost)],
+    ['Recurring Cost',     cur, fmtNum(deal.recurringCost)],
+    ['Total Cost',         cur, fmtNum(effTC)],
+    ['Gross Profit',       cur, fmtNum(effGP)],
+    ['Profit Margin %',    '',  fmtNum(effM).toFixed(2)+'%'],
+  ];
+  doc.autoTable({
+    startY: y,
+    head: [['Line Item','Currency','Amount']],
+    body: wfRows,
+    theme: 'striped',
+    headStyles: { fillColor:DARK, textColor:WHITE, fontSize:8, fontStyle:'bold' },
+    bodyStyles: { fontSize:8, textColor:DARK },
+    columnStyles: { 0:{cellWidth:80}, 1:{cellWidth:20}, 2:{halign:'right', cellWidth:40} },
+    didParseCell: (d) => {
+      const bold = ['Total Revenue','Total Cost','Gross Profit','Profit Margin %'];
+      if (bold.includes(d.row.raw[0])) d.cell.styles.fontStyle = 'bold';
+    },
+    margin: {left:14, right:14},
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // ── LINE ITEMS TABLE ───────────────────────────────────────────────────
+  checkY(40);
+  doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(...DARK);
+  doc.text('Quote Line Items', 14, y); y += 4;
+
+  const liHead = [['Product / Service','Qty','Unit List ('+cur+')','Ext Revenue ('+cur+')','Ext COGS ('+cur+')','Margin %']];
+  const liBody = lineItems.map(li => {
+    const lr = li.listPrice * li.qty;
+    const ec = effC(li) * li.qty;
+    const lm = lr>0 && ec>0 ? ((lr-ec)/lr*100).toFixed(1)+'%' : '⚠ N/A';
+    return [li.name, li.qty, fmtNum(li.listPrice).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(lr).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(ec).toLocaleString('en-US',{minimumFractionDigits:2}), lm];
+  });
+  const totR = lineItems.reduce((s,l)=>s+l.listPrice*l.qty,0);
+  const totC = lineItems.reduce((s,l)=>s+effC(l)*l.qty,0);
+  const totM = totR>0&&totC>0 ? ((totR-totC)/totR*100).toFixed(1)+'%' : '—';
+  liBody.push(['TOTAL','','',
+    fmtNum(totR).toLocaleString('en-US',{minimumFractionDigits:2}),
+    fmtNum(totC).toLocaleString('en-US',{minimumFractionDigits:2}), totM]);
+
+  doc.autoTable({
+    startY: y,
+    head: liHead, body: liBody,
+    theme: 'striped',
+    headStyles: { fillColor:DARK, textColor:WHITE, fontSize:8, fontStyle:'bold' },
+    bodyStyles: { fontSize:8, textColor:DARK },
+    columnStyles: {0:{cellWidth:60},1:{cellWidth:10,halign:'center'},2:{cellWidth:25,halign:'right'},
+      3:{cellWidth:28,halign:'right'},4:{cellWidth:28,halign:'right'},5:{cellWidth:20,halign:'right'}},
+    didParseCell: (d) => {
+      if (d.row.raw[0]==='TOTAL') d.cell.styles.fontStyle='bold';
+    },
+    margin: {left:14, right:14},
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // ── WHAT-IF ANALYSIS ──────────────────────────────────────────────────
+  checkY(50);
+  doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(...DARK);
+  doc.text('What-If Analysis', 14, y); y += 4;
+
+  const wiHead = [['Parameter','Baseline','What-If','Delta']];
+  const wiBody = [
+    ['Additional Discount %',  '0%',               wi.discount+'%',           (wi.discount>0?'+':'')+wi.discount+'%'],
+    ['Cost Variance',           '0%',               (wi.costMult-100>=0?'+':'')+(wi.costMult-100)+'%', (wi.costMult-100>=0?'+':'')+(wi.costMult-100)+'%'],
+    ['Volume Adjustment',       '0%',               (wi.volAdj>=0?'+':'')+wi.volAdj+'%',  (wi.volAdj>=0?'+':'')+wi.volAdj+'%'],
+    ['Revenue ('+cur+')',
+      fmtNum(w.baseRev).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(w.revenue).toLocaleString('en-US',{minimumFractionDigits:2}),
+      (w.revenue>=w.baseRev?'+':'')+fmtNum(w.revenue-w.baseRev).toLocaleString('en-US',{minimumFractionDigits:2})],
+    ['Total Cost ('+cur+')',
+      fmtNum(w.baseCost).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(w.totalCost).toLocaleString('en-US',{minimumFractionDigits:2}),
+      (w.totalCost>=w.baseCost?'+':'')+fmtNum(w.totalCost-w.baseCost).toLocaleString('en-US',{minimumFractionDigits:2})],
+    ['Gross Profit ('+cur+')',
+      fmtNum(w.baseGP).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(w.gp).toLocaleString('en-US',{minimumFractionDigits:2}),
+      (w.gp>=w.baseGP?'+':'')+fmtNum(w.gp-w.baseGP).toLocaleString('en-US',{minimumFractionDigits:2})],
+    ['Profit Margin %',
+      fmtNum(w.baseMargin).toFixed(1)+'%',
+      fmtNum(w.margin).toFixed(1)+'%',
+      (w.margin>=w.baseMargin?'+':'')+fmtNum(w.margin-w.baseMargin).toFixed(1)+'pp'],
+  ];
+
+  doc.autoTable({
+    startY: y, head: wiHead, body: wiBody, theme: 'striped',
+    headStyles: { fillColor:[30,45,64], textColor:WHITE, fontSize:8, fontStyle:'bold' },
+    bodyStyles: { fontSize:8, textColor:DARK },
+    columnStyles: {0:{cellWidth:65},1:{cellWidth:30,halign:'right'},2:{cellWidth:30,halign:'right'},3:{cellWidth:30,halign:'right'}},
+    margin: {left:14, right:14},
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // ── SCENARIO COMPARISON ───────────────────────────────────────────────
+  checkY(50);
+  doc.setFontSize(9);doc.setFont('helvetica','bold');doc.setTextColor(...DARK);
+  doc.text('Scenario Comparison', 14, y); y += 4;
+
+  const scHead = [['Scenario','Description','Disc %','Cost Var','Vol Adj','Revenue ('+cur+')','GP ('+cur+')','Margin %']];
+  const scBody = scenarios.map(s => {
+    const r = scCalc(s);
+    return [s.name, s.desc, s.discount+'%',
+      (s.costMult-100>=0?'+':'')+(s.costMult-100)+'%',
+      (s.volAdj>=0?'+':'')+s.volAdj+'%',
+      fmtNum(r.revenue).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(r.gp).toLocaleString('en-US',{minimumFractionDigits:2}),
+      fmtNum(r.margin).toFixed(1)+'%'];
+  });
+
+  doc.autoTable({
+    startY: y, head: scHead, body: scBody, theme: 'striped',
+    headStyles: { fillColor:[30,45,64], textColor:WHITE, fontSize:7.5, fontStyle:'bold' },
+    bodyStyles: { fontSize:7.5, textColor:DARK },
+    columnStyles: {0:{cellWidth:28},1:{cellWidth:40},2:{cellWidth:12,halign:'right'},
+      3:{cellWidth:14,halign:'right'},4:{cellWidth:12,halign:'right'},
+      5:{cellWidth:25,halign:'right'},6:{cellWidth:22,halign:'right'},7:{cellWidth:14,halign:'right'}},
+    didParseCell: (d) => {
+      const m = parseFloat(d.row.raw[7]);
+      if (!isNaN(m)) {
+        d.cell.styles.textColor = m>=35 ? [0,140,80] : m>=20 ? [180,100,0] : [180,30,30];
+        if (d.section==='body' && d.column.index===7) d.cell.styles.fontStyle='bold';
+      }
+    },
+    margin: {left:14, right:14},
+  });
+  y = doc.lastAutoTable.finalY + 8;
+
+  // ── FOOTER on each page ────────────────────────────────────────────────
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i=1; i<=totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setFont('helvetica','normal');
+    doc.setTextColor(...MID);
+    doc.text('CPQ Profitability Analyzer  |  '+quoteId+'  |  Generated: '+new Date().toLocaleString(),
+      14, 290);
+    doc.text('Page '+i+' of '+totalPages, W-14, 290, {align:'right'});
+  }
+
+  doc.save(exportFilename('pdf'));
+}
+
+</script>
+</body>
+</html>
